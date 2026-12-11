@@ -173,16 +173,32 @@ def maps_href(it):
     q, _ = maps_point(it)
     return "https://www.google.com/maps/search/?api=1&query=" + _quote(q)
 
-def map_block(query, label):
-    q = html.escape(query, quote=True)
+TOWN = (26.12119, 32.09056)
+
+def centre_of(its):
+    pts = []
+    for it in its:
+        q, has = maps_point(it)
+        if has:
+            la, ln = q.split(",")
+            pts.append((float(la), float(ln)))
+    if pts:
+        return (sum(x[0] for x in pts)/len(pts), sum(x[1] for x in pts)/len(pts), True)
+    return (TOWN[0], TOWN[1], False)
+
+def map_block(label, lat, lng, marker=True):
+    d = 0.02
+    bbox = "%.5f,%.5f,%.5f,%.5f" % (lng-d, lat-d*0.75, lng+d, lat+d*0.75)
+    src = ("https://www.openstreetmap.org/export/embed.html?bbox=" + bbox +
+           "&layer=mapnik" + ("&marker=%.5f,%.5f" % (lat, lng) if marker else ""))
     js = ("var d=this.nextElementSibling;if(d&&!d.firstChild){var f=document.createElement('iframe');"
-          "f.src='https://maps.google.com/maps?q='+encodeURIComponent(this.dataset.q)+'&z=13&output=embed';"
-          "f.loading='lazy';f.width='100%';f.height='320';f.style.border='0';f.style.borderRadius='14px';"
-          "d.appendChild(f);}this.style.display='none'")
+          "f.src='" + src + "';f.loading='lazy';f.width='100%';f.height='320';"
+          "f.style.border='0';f.style.borderRadius='14px';d.appendChild(f);}this.style.display='none'")
     return ('<section class="sx-sec sx-mapbox"><h2>خريطة ' + e(label) + '</h2>'
             '<p class="sx-intro">الخريطة بتتحمّل بس لما تدوس على الزرار — عشان الصفحة تفضل خفيفة على الموبايل.</p>'
-            '<button class="sx-mapbtn" type="button" data-q="' + q + '" onclick="' + html.escape(js, quote=True) + '">اعرض الخريطة</button>'
-            '<div class="sx-mapwrap"></div></section>')
+            '<button class="sx-mapbtn" type="button" onclick="' + html.escape(js, quote=True) + '">اعرض الخريطة</button>'
+            '<div class="sx-mapwrap"></div>'
+            '<p class="sx-note">الخريطة من OpenStreetMap. زرار «افتح على خرائط جوجل» في كل نشاط بيفتح المكان على خرائط جوجل.</p></section>')
 
 OFFICE_WA = "201220458034"
 
@@ -398,7 +414,8 @@ for cat, its in by_cat.items():
     if subs:
         intro += " الأنواع المسجلة: " + "، ".join(subs[:8]) + "."
     body.append(f'<p class="sx-intro">{e(intro)}</p>')
-    body.append(map_block(cat + " أبوتشت قنا", cat + " في أبوتشت"))
+    _c = centre_of(its)
+    body.append(map_block(cat + " في أبوتشت", _c[0], _c[1], _c[2]))
     body.append('<section class="sx-sec"><h2>القائمة</h2>')
     for x in sorted(its, key=lambda y: (y.get("ar") != "مدينة أبوتشت", y.get("n") or "")):
         body.append(item_card(x))
@@ -455,7 +472,8 @@ for area, its in by_area.items():
         for x in cats_in[c]:
             body.append(item_card(x, show_area=False))
         body.append("</section>")
-    body.append(map_block("أنشطة " + area + " أبوتشت قنا", "أنشطة " + area))
+    _c2 = centre_of([x for x in items if x.get("ar") == area])
+    body.append(map_block("أنشطة " + area, _c2[0], _c2[1], _c2[2]))
     body.append(office_cta(area))
     body.append("</main>")
     ld = [{
