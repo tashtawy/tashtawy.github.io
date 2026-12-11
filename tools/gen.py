@@ -4,8 +4,8 @@
 import re, json, os, html, shutil, unicodedata
 
 BASE = "https://tashtawy.github.io"
-REPO = "/tmp/repo"
-OUT = "/tmp/out"
+REPO = "/tmp/preview"
+OUT = "/tmp/preview"
 TODAY = "2026-12-11"
 
 src = open(os.path.join(REPO, "index.html"), encoding="utf-8").read()
@@ -121,6 +121,10 @@ EXTRA_CSS = """
 .sx-acts a{flex:1 1 130px;text-align:center;border-radius:12px;padding:11px 12px;font-size:14px;font-weight:700;border:1px solid #e3e7e2;background:#f4f6f3;color:#16241d;text-decoration:none}
 .sx-acts a.sx-call{background:#0f5c43;border-color:#0f5c43;color:#fff}
 .sx-acts a.sx-wa{background:#1faa59;border-color:#1faa59;color:#fff}
+.sx-acts a.sx-map{background:#0b1b2b;border-color:#0b1b2b;color:#fff}
+.sx-mapbtn{display:block;width:100%;margin:8px 0 0;border:1px solid #0b1b2b;background:#0b1b2b;color:#fff;border-radius:12px;padding:12px;font:inherit;font-weight:700;cursor:pointer}
+.sx-mapwrap:not(:empty){margin-top:10px}
+.sx-mapbox .sx-intro{margin:0 0 6px}
 .sx-sec{margin:18px 0 0}
 .sx-sec h2{font-size:16.5px;color:#0f2b1f;margin:0 0 8px}
 .sx-list{list-style:none;margin:0;padding:0;display:grid;gap:7px}
@@ -146,15 +150,44 @@ EXTRA_CSS = """
 .sx-chips li a{display:inline-block;border:1px solid #e3e7e2;background:#f4f6f3;border-radius:999px;padding:6px 11px;font-size:12.5px;color:#16241d;text-decoration:none}
 """
 
+import sys as _sys
+_sys.path.insert(0, "/tmp")
+from pluscode import recover as _recover
+from urllib.parse import quote as _quote
+
+PLUS_RE = re.compile(r"([23456789CFGHJMPQRVWX]{4,8}\+[23456789CFGHJMPQRVWX]{2,3})")
+MAPS_REF = (26.12, 32.09)
+
+def maps_point(it):
+    """Return (query, has_coords). Coordinates only from a published plus code."""
+    m = PLUS_RE.search(it.get("a") or "")
+    if m:
+        c = _recover(m.group(1), *MAPS_REF)
+        if c:
+            return ("%.5f,%.5f" % (c[0], c[1])), True
+    ar = it.get("ar") or ""
+    q = " ".join(x for x in [it.get("n") or "", ar, ("" if "أبوتشت" in ar else "أبوتشت"), "قنا"] if x)
+    return q, False
+
+def maps_href(it):
+    q, _ = maps_point(it)
+    return "https://www.google.com/maps/search/?api=1&query=" + _quote(q)
+
+def map_block(query, label):
+    q = html.escape(query, quote=True)
+    js = ("var d=this.nextElementSibling;if(d&&!d.firstChild){var f=document.createElement('iframe');"
+          "f.src='https://maps.google.com/maps?q='+encodeURIComponent(this.dataset.q)+'&z=13&output=embed';"
+          "f.loading='lazy';f.width='100%';f.height='320';f.style.border='0';f.style.borderRadius='14px';"
+          "d.appendChild(f);}this.style.display='none'")
+    return ('<section class="sx-sec sx-mapbox"><h2>خريطة ' + e(label) + '</h2>'
+            '<p class="sx-intro">الخريطة بتتحمّل بس لما تدوس على الزرار — عشان الصفحة تفضل خفيفة على الموبايل.</p>'
+            '<button class="sx-mapbtn" type="button" data-q="' + q + '" onclick="' + html.escape(js, quote=True) + '">اعرض الخريطة</button>'
+            '<div class="sx-mapwrap"></div></section>')
+
 OFFICE_WA = "201220458034"
 
 def office_cta(where="أبوتشت"):
-    msg = "عندي بيانات لنشاط في " + where + " لدليل تشتاوي"
-    from urllib.parse import quote
-    return ('<section class="sx-sec sx-cta"><h2>في بيانات ناقصة أو نشاط مش مسجل؟</h2>'
-            '<p class="sx-intro">ابعت اسم النشاط والرقم المعلن والعنوان على واتساب، وبيانات الدليل بتتراجع قبل النشر.</p>'
-            '<div class="sx-acts"><a class="sx-wa" href="https://wa.me/' + OFFICE_WA + '?text=' + quote(msg) +
-            '" rel="nofollow noopener" target="_blank">ابعت البيانات على واتساب</a></div></section>')
+    return ""
 
 def page(title, desc, canonical, body, jsonld, og_type="website", extra_head=""):
     title = clip(title, 65)
@@ -289,8 +322,8 @@ for it in items:
     acts = []
     if phone:
         acts.append(f'<a class="sx-call" href="tel:{e(phone)}">اتصل {e(phone)}</a>')
-    if wa:
-        acts.append(f'<a class="sx-wa" href="https://wa.me/{e(wa)}" rel="nofollow noopener" target="_blank">واتساب</a>')
+    _q, _has = maps_point(it)
+    acts.append(f'<a class="sx-map" href="{maps_href(it)}" rel="nofollow noopener" target="_blank">افتح على خرائط جوجل</a>')
     acts.append(f'<a href="/#/b/{iid}">افتح في الدليل</a>')
     body.append('<div class="sx-acts">' + "".join(acts) + "</div>")
     rows = []
@@ -365,6 +398,7 @@ for cat, its in by_cat.items():
     if subs:
         intro += " الأنواع المسجلة: " + "، ".join(subs[:8]) + "."
     body.append(f'<p class="sx-intro">{e(intro)}</p>')
+    body.append(map_block(cat + " أبوتشت قنا", cat + " في أبوتشت"))
     body.append('<section class="sx-sec"><h2>القائمة</h2>')
     for x in sorted(its, key=lambda y: (y.get("ar") != "مدينة أبوتشت", y.get("n") or "")):
         body.append(item_card(x))
@@ -421,6 +455,7 @@ for area, its in by_area.items():
         for x in cats_in[c]:
             body.append(item_card(x, show_area=False))
         body.append("</section>")
+    body.append(map_block("أنشطة " + area + " أبوتشت قنا", "أنشطة " + area))
     body.append(office_cta(area))
     body.append("</main>")
     ld = [{
