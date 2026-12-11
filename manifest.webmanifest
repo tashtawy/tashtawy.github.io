@@ -1,0 +1,33 @@
+{
+  "name": "تشتاوي — دليل أبوتشت",
+  "short_name": "تشتاوي",
+  "description": "دليل أنشطة وخدمات أبوتشت: مطاعم وكافيهات، عيادات وأطباء، صيدليات، متاجر، مكاتب وشركات، تعليم وتدريب.",
+  "lang": "ar",
+  "dir": "rtl",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#2EA19C",
+  "theme_color": "#0f5c43",
+  "icons": [
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
