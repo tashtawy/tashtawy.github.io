@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://tashtawy.surge.sh/sitemap.xml
+Sitemap: https://tashtawy.github.io/sitemap.xml
