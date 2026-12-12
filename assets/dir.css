@@ -170,3 +170,5 @@ a{color:inherit;text-decoration:none}
 .sx-index p{font-size:12.5px;color:#6b7d73;margin:0 0 6px;line-height:1.7}
 .sx-chips{display:flex;flex-wrap:wrap;gap:6px;list-style:none;margin:0;padding:0}
 .sx-chips li a{display:inline-block;border:1px solid #e3e7e2;background:#f4f6f3;border-radius:999px;padding:6px 11px;font-size:12.5px;color:#16241d;text-decoration:none}
+
+.sx-srcnote{margin:6px 0 0;font-size:12.5px;color:#6b7d73;direction:ltr;text-align:right;unicode-bidi:isolate}
