@@ -795,11 +795,15 @@ function chatAreaMatch(q){
   }
   return '';
 }
+var CHAT_CAT_BOUND = {'محل':1};
 function chatCatMatch(q){
   for (var i=0;i<CHAT_CAT_WORDS.length;i++){
     var words = CHAT_CAT_WORDS[i][0];
     for (var j=0;j<words.length;j++){
-      if (q.indexOf(chatNorm(words[j])) !== -1) return CHAT_CAT_WORDS[i][1];
+      var w = chatNorm(words[j]), at = q.indexOf(w);
+      if (at === -1) continue;
+      if (CHAT_CAT_BOUND[w] && /[\u0600-\u06FF]/.test(q.charAt(at+w.length))) continue;
+      return CHAT_CAT_WORDS[i][1];
     }
   }
   return '';
@@ -985,4 +989,4 @@ document.getElementById('chat-form').addEventListener('submit', function(e){
 
 </script>
 </body>
-</html>
+  </html>
