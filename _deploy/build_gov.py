@@ -3,7 +3,7 @@
 """يبني صفحة «مصالح حكومية في أبوتشت» — نسخة معاينة أو نهائية."""
 import sys, os, html
 
-mode = sys.argv[2] if len(sys.argv) > 2 else 'preview'
+mode = sys.argv[2] if len(sys.argv) > 2 else 'apply'
 root = sys.argv[1] if len(sys.argv) > 1 else '.'
 os.chdir(root)
 
@@ -158,7 +158,34 @@ out = page.format(desc=E(DESC), desc_esc=DESC.replace('"', '\\"'), site=SITE,
 if mode == 'preview':
     out = out.replace('<head>', '<head>\n<meta name="robots" content="noindex,nofollow">', 1)
     fn = 'preview-gov.html'
+    open(fn, 'w', encoding='utf-8').write(out)
+    print('wrote', fn, len(out), 'bytes')
 else:
     fn = 'masaleh-hokoumiya.html'
-open(fn, 'w', encoding='utf-8').write(out)
-print('wrote', fn, len(out), 'bytes')
+    open(fn, 'w', encoding='utf-8').write(out)
+    print('wrote', fn, len(out), 'bytes')
+
+    # sitemap
+    sm = open('sitemap.xml', encoding='utf-8').read()
+    loc = SITE + '/masaleh-hokoumiya.html'
+    if loc not in sm:
+        entry = ('  <url><loc>%s</loc><lastmod>2026-12-25</lastmod>'
+                 '<changefreq>monthly</changefreq><priority>0.9</priority></url>\n' % loc)
+        sm = sm.replace('</urlset>', entry + '</urlset>')
+        open('sitemap.xml', 'w', encoding='utf-8').write(sm)
+        print('sitemap urls:', sm.count('<loc>'))
+
+    # link from the government category page
+    gp = 'c/government.html'
+    g = open(gp, encoding='utf-8').read()
+    if '/masaleh-hokoumiya.html' not in g:
+        link = ('<p style="margin:8px 0 0"><a href="/masaleh-hokoumiya.html" '
+                'style="color:#0f5c43;font-weight:700;text-decoration:none">'
+                'شوف كمان: مصالح حكومية في أبوتشت — العناوين والمواعيد والخدمات</a></p>\n</main>')
+        g = g.replace('</main>', link, 1)
+        open(gp, 'w', encoding='utf-8').write(g)
+        print('link added to c/government.html')
+
+    if os.path.exists('preview-gov.html'):
+        os.remove('preview-gov.html')
+        print('removed preview-gov.html')
