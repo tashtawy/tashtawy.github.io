@@ -35,6 +35,7 @@ RECAT = {
  83: ('سيارات وخدماتها', 'قطع غيار سيارات'),
  84: ('متاجر', 'أسماك'),
  89: ('مواد بناء وعدد', 'دهانات'),
+ 9: ('مواد بناء وعدد', 'دهانات'),
 }
 OLD = {i: (BY[i]['c'], BY[i].get('s')) for i in RECAT}
 
@@ -93,6 +94,7 @@ def build_page(p):
         BANNER, p['name'], n, p['intro'], '\n'.join(item_html(x) for x in items),
         '\n'.join('<li>%s <em>(%d)</em></li>' % (esc(a), sum(1 for x in items if (x.get('ar') or '') == a))
                   for a in sorted({x.get('ar') or '' for x in items})))
+    s = s.replace('<strong>مواد بناء وعدد</strong>', '<strong>%s</strong>' % p['name'])
     s = re.sub(r'<main class="sx-card">.*?</main>', main, s, flags=re.S)
     open('preview-%s.html' % p['slug'], 'w', encoding='utf-8').write(s)
     return p['slug'], n
