@@ -1,0 +1,20 @@
+name: publish-recat
+on:
+  workflow_dispatch: {}
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: apply
+        run: python3 _deploy/publish_recat.py
+      - name: commit
+        run: |
+          git config user.name "tashtawy-bot"
+          git config user.email "bot@tashtawy.github.io"
+          rm -f _deploy/preview_pages.py .github/workflows/preview-pages.yml _deploy/publish_recat.py
+          git add -A
+          git commit -m "content: recategorise stores and add three specialty pages"
+          git push
