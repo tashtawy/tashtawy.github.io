@@ -1,0 +1,19 @@
+name: fix-areas
+on:
+  workflow_dispatch: {}
+permissions:
+  contents: write
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 _deploy/fix_areas.py
+      - name: commit
+        run: |
+          git config user.name "tashtawy-bot"
+          git config user.email "bot@tashtawy.github.io"
+          rm -f _deploy/fix_areas.py .github/workflows/fix-areas.yml
+          git add -A
+          git commit -m "data: fill missing areas for 6 activities"
+          git push
