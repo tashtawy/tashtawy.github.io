@@ -1,0 +1,19 @@
+name: del-119
+on:
+  workflow_dispatch: {}
+permissions:
+  contents: write
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 _deploy/del_119.py
+      - name: commit
+        run: |
+          git config user.name "tashtawy-bot"
+          git config user.email "bot@tashtawy.github.io"
+          rm -f _deploy/del_119.py .github/workflows/del-119.yml
+          git add -A
+          git commit -m "data: remove unverified Deghemy branch row"
+          git push
