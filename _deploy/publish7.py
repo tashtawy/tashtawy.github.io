@@ -31,6 +31,10 @@ NEW = [
       a='القارة، أبو طشت', p='', h='غير معلن',
       src='https://www.google.com/maps/place/?q=place_id:ChIJv4N0xq_JSBQRj3-mdRlNI4Q',
       sn='جوجل مابس (كارت المكان)'),
+ dict(id=137, n='ماركت مترو (أبوشريف وأولاده)', c='متاجر', s='بقالة وسوبر ماركت', ar='عزبة البوصة',
+      a='33M3+JWP، عزبة البوصة، أبو تشت', p='01005609539', h='غير معلن',
+      src='https://www.google.com/maps/place/?q=place_id:ChIJuZSAPWrJSBQRQofeepDRBs4',
+      sn='جوجل مابس (كارت المكان)'),
  dict(id=138, n='ورشة بركات ابو فرح', c='متاجر', s='أثاث ونجارة', ar='مدينة أبوتشت',
       a='رمز الموقع 439X+W8H', p='', h='غير معلن',
       src='https://www.google.com/maps/place/?q=place_id:ChIJRdBEbQDPSBQRv6J9m-NnkkU',
@@ -197,12 +201,10 @@ exec(compile(open('/tmp/patch_pages_run.py', encoding='utf-8').read(), 'patch_pa
 errs = []
 t = open('index.html', encoding='utf-8').read()
 TOTAL = len(items)
-if TOTAL != 136: errs.append('total %d != 136' % TOTAL)
+if TOTAL != 137: errs.append('total %d != 137' % TOTAL)
 for x in NEW:
     if not os.path.exists('b/%d.html' % x['id']): errs.append('missing b/%d.html' % x['id'])
     if ('/b/%d.html' % x['id']) not in sm: errs.append('sitemap missing %d' % x['id'])
-if os.path.exists('b/137.html'): errs.append('b/137.html must NOT exist (held row)')
-if '/b/137.html' in sm: errs.append('sitemap must not list 137')
 ids = [x['id'] for x in items]
 if len(ids) != len(set(ids)): errs.append('duplicate ids')
 if 'موبايلات وإكسسوارات' not in t: errs.append('chips missing new sub?')
