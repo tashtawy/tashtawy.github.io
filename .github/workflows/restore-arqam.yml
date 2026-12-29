@@ -1,0 +1,20 @@
+name: restore-arqam
+on:
+  workflow_dispatch: {}
+permissions:
+  contents: write
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: restore
+        run: python3 _deploy/restore_arqam.py
+      - name: commit
+        run: |
+          git config user.name "tashtawy-bot"
+          git config user.email "bot@tashtawy.github.io"
+          rm -f _deploy/restore_arqam.py .github/workflows/restore-arqam.yml
+          git add -A
+          git commit -m "restore the visits page; drop stale readme, health preview and unused banner" || echo "no changes"
+          git push
