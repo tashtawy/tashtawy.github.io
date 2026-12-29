@@ -1,0 +1,20 @@
+name: cleanup
+on:
+  workflow_dispatch: {}
+permissions:
+  contents: write
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: clean
+        run: python3 _deploy/cleanup.py
+      - name: commit
+        run: |
+          git config user.name "tashtawy-bot"
+          git config user.email "bot@tashtawy.github.io"
+          rm -f _deploy/cleanup.py .github/workflows/cleanup.yml
+          git add -A
+          git commit -m "chore: remove internal scripts and stale internal pages from the public repo" || echo "no changes"
+          git push
