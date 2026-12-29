@@ -1,0 +1,20 @@
+name: publish-corr
+on:
+  workflow_dispatch: {}
+permissions:
+  contents: write
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: build
+        run: python3 _deploy/corrections.py
+      - name: commit
+        run: |
+          git config user.name "tashtawy-bot"
+          git config user.email "bot@tashtawy.github.io"
+          rm -f _deploy/corrections.py .github/workflows/publish-corr.yml
+          git add -A
+          git commit -m "content: apply 41 verified corrections (sources, phones, hours, areas, address)" || echo "no changes"
+          git push
