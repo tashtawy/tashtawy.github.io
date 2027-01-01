@@ -1,0 +1,20 @@
+name: banks-text
+on:
+  workflow_dispatch: {}
+permissions:
+  contents: write
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: fix
+        run: python3 _deploy/banks_text.py
+      - name: commit
+        run: |
+          git config user.name "tashtawy-bot"
+          git config user.email "bot@tashtawy.github.io"
+          rm -f _deploy/banks_text.py .github/workflows/banks-text.yml
+          git add -A
+          git commit -m "fix: replace leftover pharmacy wording on the banks page" || echo "no changes"
+          git push
