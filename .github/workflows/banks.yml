@@ -1,0 +1,20 @@
+name: banks
+on:
+  workflow_dispatch: {}
+permissions:
+  contents: write
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: build
+        run: python3 _deploy/banks.py
+      - name: commit
+        run: |
+          git config user.name "tashtawy-bot"
+          git config user.email "bot@tashtawy.github.io"
+          rm -f _deploy/banks.py .github/workflows/banks.yml
+          git add -A
+          git commit -m "content: add the banks category with five branches and place-id map links" || echo "no changes"
+          git push
