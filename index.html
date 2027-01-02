@@ -632,7 +632,7 @@ function chatNorm(s){
 
 var CHAT_CAT_WORDS = [
   [['صيدلي','صيدليات','فارما','دوا','دواء'],'صيدليات'],
-  [['عياده','عيادات','دكتور','طبيب','اطباء','اسنان','اسنان','تحاليل','مستشفي','علاج','تخاطب','عيون','باطنه','اطفال'],'عيادات وأطباء'],
+  [['عياده','عيادات','دكتور','طبيب','اطباء','اسنان','اسنان','تحاليل','علاج','تخاطب','عيون','باطنه','اطفال'],'عيادات وأطباء'],
   [['مطعم','كافيه','كافي','قهوه','اكل','فطار','غدا','مشويات','مشروب'],'مطاعم وكافيهات'],
   [['محامي','محامين','محكمه','قانوني'],'مكاتب محامين'],
   [['عقار','عقارات','شقه','شقق','سمسار','ايجار'],'عقارات'],
@@ -697,10 +697,15 @@ function chatSynTerms(q){
 }
 var CHAT_CATWORD_SET = (function(){ var o={}; for (var i=0;i<CHAT_CAT_WORDS.length;i++){ var w=CHAT_CAT_WORDS[i][0]; for (var j=0;j<w.length;j++){ o[chatNorm(w[j])]=1; } } return o; })();
 function chatWantsHours(q){ return /مواعيد|امتي|بتفتح|ساعات|يفتح|يقفل|وقت/.test(q); }
-function chatSubtypeToken(toks){
+function chatSubtypeToken(q, toks){
+  /* نوع من كلمتين («مكتب صحة»، «شهر عقاري») بيتطابق كجملة كاملة */
+  for (var j=0;j<items.length;j++){
+    var s2 = chatNorm(items[j].s);
+    if (s2.indexOf(' ') !== -1 && s2.length > 4 && q.indexOf(s2) !== -1) return s2;
+  }
   for (var i=0;i<toks.length;i++){
     var t = toks[i], n = 0;
-    for (var j=0;j<items.length;j++){ if (chatNorm(items[j].s) === t) n++; }
+    for (var k=0;k<items.length;k++){ if (chatNorm(items[k].s) === t) n++; }
     if (n >= 3) return t;
   }
   return '';
@@ -713,7 +718,7 @@ function chatSearch(text, extraTerms){
   for (var e=0;e<extra.length;e++){ if (all.indexOf(extra[e]) === -1) all.push(extra[e]); }
   /* كلمة المنطقة نفسها مش بتتحسب ككلمة بحث، عشان ما ترجّحش نشاط لمجرد إن اسمه فيه اسم المنطقة */
   var areaWords = area ? chatNorm(area).split(' ') : [];
-  var subtype = chatSubtypeToken(all);
+  var subtype = chatSubtypeToken(q, all);
   var toks = [];
   for (var a=0;a<all.length;a++){
     var t0 = all[a], inArea = false;
@@ -802,7 +807,16 @@ function chatCard(it, withHours){
 }
 var OFFICE_WORDS = ['تصديق','توكيل','سجل مدني','مرور','شهر عقاري','تذاكر','تذكره','بطاقه','جواز','سجل تجاري','ورقه','اوراق','خدمات حكوميه','تجديد','رخصه','تموين','تامينات','شهرعقاري','قيد'];
 function chatOfficeIntent(q){
-  for (var i=0;i<OFFICE_WORDS.length;i++){ if (q.indexOf(chatNorm(OFFICE_WORDS[i])) !== -1) return true; }
+  for (var i=0;i<OFFICE_WORDS.length;i++){
+    var w = chatNorm(OFFICE_WORDS[i]);
+    if (q.indexOf(w) === -1) continue;
+    /* لو الخدمة دي ليها نشاط مسجل في الدليل، نوريه هو بدل كرت المكتب */
+    var covered = false;
+    for (var j=0;j<items.length;j++){
+      if (chatNorm(items[j].s).indexOf(w) !== -1 || chatNorm(items[j].n).indexOf(w) !== -1){ covered = true; break; }
+    }
+    if (!covered) return true;
+  }
   return false;
 }
 function chatAnswer(text){
