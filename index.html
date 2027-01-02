@@ -643,16 +643,21 @@ var CHAT_CAT_WORDS = [
   [['حكومي','مصلحه','شهر عقاري','سجل مدني','جوازات','مرور','فوري','بريد'],'مصالح حكومية وخدمات عامة'],
   [['شركه','مكتب','مكاتب','استشارات'],'مكاتب وشركات'],
   [['مغسله','تنظيف','غسيل','خدمات','خدمه','كوافير','حلاق','خياط'],'خدمات'],
-  [['سوبرماركت','بقاله','متجر','متاجر','محل','ماركت','حلواني','جزاره','ملابس','عطاره'],'متاجر']
+  [['سوبرماركت','بقاله','متجر','متاجر','محل','ماركت','حلواني','جزاره','ملابس','عطاره'],'متاجر'],
+  [['بنك','بنوك','صراف','atm','ماكينه صراف'],'بنوك']
 ];
 var CHAT_STOP = ['فيه','في','هل','من','مين','رقم','تليفون','تلفون','نمره','عنوان','اقرب','قريب','ايه','ايه؟','لو','سمحت','عايز','عاوز','محتاج','ابحث','عن','و','او','ال'];
 
-var CHAT_AREAS = (function(){ var seen={}, out=[]; for(var i=0;i<items.length;i++){ var a=items[i].ar; if(a && !seen[a]){ seen[a]=1; out.push(a);} } return out; })();
+var CHAT_AREAS = (function(){ var seen={}, out=[]; for(var i=0;i<items.length;i++){ var a=items[i].ar; if(a && !seen[a]){ seen[a]=1; out.push(a);} } out.sort(function(x,y){ return chatNorm(y).length - chatNorm(x).length; }); return out; })();
+var CHAT_AREA_ALIAS = [['ابوتشت','مدينة أبوتشت']];
 function chatAreaMatch(q){
   var keys = CHAT_AREAS;
   for (var i=0;i<keys.length;i++){
     var k = chatNorm(keys[i]);
     if (k && q.indexOf(k) !== -1) return keys[i];
+  }
+  for (var j=0;j<CHAT_AREA_ALIAS.length;j++){
+    if (q.indexOf(chatNorm(CHAT_AREA_ALIAS[j][0])) !== -1 && keys.indexOf(CHAT_AREA_ALIAS[j][1]) !== -1) return CHAT_AREA_ALIAS[j][1];
   }
   return '';
 }
@@ -666,39 +671,93 @@ function chatCatMatch(q){
   return '';
 }
 function chatTokens(q){
-  var out = [], parts = q.split(/[^0-9a-z\u0600-\u06FF]+/);
+  var out = [], parts = String(q||'').split(/[^0-9a-z\u0600-\u06FF]+/);
   for (var i=0;i<parts.length;i++){
-    var t = parts[i];
+    var t = chatNorm(parts[i]);
+    if (t.indexOf('ال') === 0 && t.length > 4) t = t.slice(2);
     if (!t || t.length < 3) continue;
     if (CHAT_STOP.indexOf(t) !== -1) continue;
     out.push(t);
   }
   return out;
 }
-function chatSearch(text){
+
+/* أسئلة ليها نفس المعنى بكلمات تانية: بنضيف كلمات البحث المكافئة */
+var CHAT_SYNONYMS = [
+  [['شهاده ميلاد','شهاده الميلاد','قيد ميلاد','شهاده مواليد','ميلاد جديد','ميلاد'], ['سجل','مدني']]
+];
+function chatSynTerms(q){
+  for (var i=0;i<CHAT_SYNONYMS.length;i++){
+    var say = CHAT_SYNONYMS[i][0];
+    for (var j=0;j<say.length;j++){
+      if (q.indexOf(chatNorm(say[j])) !== -1) return CHAT_SYNONYMS[i][1].slice(0);
+    }
+  }
+  return [];
+}
+var CHAT_CATWORD_SET = (function(){ var o={}; for (var i=0;i<CHAT_CAT_WORDS.length;i++){ var w=CHAT_CAT_WORDS[i][0]; for (var j=0;j<w.length;j++){ o[chatNorm(w[j])]=1; } } return o; })();
+function chatWantsHours(q){ return /مواعيد|امتي|بتفتح|ساعات|يفتح|يقفل|وقت/.test(q); }
+function chatSubtypeToken(toks){
+  for (var i=0;i<toks.length;i++){
+    var t = toks[i], n = 0;
+    for (var j=0;j<items.length;j++){ if (chatNorm(items[j].s) === t) n++; }
+    if (n >= 3) return t;
+  }
+  return '';
+}
+function chatSearch(text, extraTerms){
   var q = chatNorm(text);
-  if (!q) return {items:[], cat:'', area:'', tokens:[]};
-  var cat = chatCatMatch(q), area = chatAreaMatch(q), toks = chatTokens(q);
+  if (!q) return {items:[], cat:'', area:'', tokens:[], wantHours:false};
+  var cat = chatCatMatch(q), area = chatAreaMatch(q);
+  var all = chatTokens(q), extra = extraTerms || chatSynTerms(q);
+  for (var e=0;e<extra.length;e++){ if (all.indexOf(extra[e]) === -1) all.push(extra[e]); }
+  /* كلمة المنطقة نفسها مش بتتحسب ككلمة بحث، عشان ما ترجّحش نشاط لمجرد إن اسمه فيه اسم المنطقة */
+  var areaWords = area ? chatNorm(area).split(' ') : [];
+  var subtype = chatSubtypeToken(all);
+  var toks = [];
+  for (var a=0;a<all.length;a++){
+    var t0 = all[a], inArea = false;
+    for (var w=0;w<areaWords.length;w++){ if (areaWords[w] && areaWords[w].indexOf(t0) !== -1) inArea = true; }
+    if (inArea) continue;
+    /* كلمة التصنيف نفسها بتتحسب مرة واحدة في التصنيف، مش كمان في اسم النشاط */
+    if (CHAT_CATWORD_SET[t0]) continue;
+    toks.push(t0);
+  }
   var wantsPhone = /رقم|تليفون|تلفون|نمره|موبايل|واتس/.test(q);
+  var wantsHours = chatWantsHours(q);
+  /* سؤال عن البنك نفسه مش عن ماكينة: ما نعرضش ماكينات الصراف */
+  var skipAtm = /بنك|بنوك/.test(q) && !/صراف|ماكين|atm/.test(q);
+  var ATM = chatNorm('صراف آلي');
+  /* فلتر المنطقة: لو السؤال فيه منطقة، النتايج كلها من المنطقة دي بس */
+  var pool = [];
+  for (var i=0;i<items.length;i++){ if (area && items[i].ar !== area) continue; pool.push(items[i]); }
   var scored = [];
-  for (var i=0;i<items.length;i++){
-    var it = items[i], sc = 0;
-    var nN = chatNorm(it.n), nS = chatNorm(it.s), nC = chatNorm(it.c), nD = chatNorm(it.d), nA = chatNorm(it.ar);
-    if (area && nA.indexOf(chatNorm(area)) !== -1) sc += 3;
+  for (var j=0;j<pool.length;j++){
+    var it = pool[j], sc = 0;
+    var nN = chatNorm(it.n), nS = chatNorm(it.s), nC = chatNorm(it.c), nD = chatNorm(it.d);
+    if (skipAtm && nS === ATM) continue;
+    if (area) sc += 2;
     if (cat && nC === chatNorm(cat)) sc += 4;
+    if (subtype && nS === subtype) sc += 8;
+    var nameHit = 0, subHit = 0, descHit = 0;
     for (var k=0;k<toks.length;k++){
       var t = toks[k];
-      if (nN.indexOf(t) !== -1) sc += 6;
-      else if (nS.indexOf(t) !== -1) sc += 3;
-      else if (nD.indexOf(t) !== -1) sc += 1;
+      if (nN.indexOf(t) !== -1) nameHit++;
+      else if (nS.indexOf(t) !== -1) subHit++;
+      else if (nD.indexOf(t) !== -1) descHit++;
     }
+    if (nameHit) sc += 6 + 2 * (nameHit - 1);
+    else if (subHit) sc += 3 + (subHit - 1);
+    else if (descHit) sc += 1;
     if (wantsPhone && it.p) sc += 1;
     if (sc > 0) scored.push({it:it, sc:sc});
   }
   scored.sort(function(a,b){ return b.sc - a.sc; });
   var top = scored.length ? scored[0].sc : 0;
-  var keep = scored.filter(function(x){ return x.sc >= Math.max(4, top - 3); }).slice(0,5).map(function(x){ return x.it; });
-  return {items:keep, cat:cat, area:area, tokens:toks};
+  var keep = scored.filter(function(x){ return x.sc >= Math.max(3, top - 2); }).slice(0,5).map(function(x){ return x.it; });
+  /* سؤال عن المنطقة بس، من غير تصنيف ولا كلمة تانية: نعرض اللي فيها */
+  if (!keep.length && area && !cat && !toks.length) keep = pool.slice(0,5);
+  return {items:keep, cat:cat, area:area, tokens:toks, wantHours:wantsHours};
 }
 
 function chatLogEntry(q, answered, ids){
@@ -736,18 +795,20 @@ function chatBubble(html, mine){
   log.appendChild(d); log.scrollTop = log.scrollHeight;
   return d;
 }
-function chatCard(it){
+function chatCard(it, withHours){
   var phone = it.p ? '<span class="tw-chat-ph">'+esc(it.p)+'</span>' : '<span class="tw-chat-ph">لا يوجد رقم معلن</span>';
-  return '<div class="tw-chat-card" data-id="'+it.id+'" role="button" tabindex="0"><b>'+esc(it.n)+'</b><span>'+esc(it.s)+' · '+esc(it.ar)+'</span>'+phone+'</div>';
+  var hours = (withHours && it.h) ? '<span>'+esc(it.h)+'</span>' : '';
+  return '<div class="tw-chat-card" data-id="'+it.id+'" role="button" tabindex="0"><b>'+esc(it.n)+'</b><span>'+esc(it.s)+' · '+esc(it.ar)+'</span>'+hours+phone+'</div>';
 }
-var OFFICE_WORDS = ['تصديق','توكيل','سجل مدني','مرور','شهر عقاري','تذاكر','تذكره','بطاقه','جواز','سجل تجاري','ورقه','اوراق','مكتب','خدمات حكوميه','تجديد','رخصه','تموين','تامينات','شهرعقاري','قيد'];
+var OFFICE_WORDS = ['تصديق','توكيل','سجل مدني','مرور','شهر عقاري','تذاكر','تذكره','بطاقه','جواز','سجل تجاري','ورقه','اوراق','خدمات حكوميه','تجديد','رخصه','تموين','تامينات','شهرعقاري','قيد'];
 function chatOfficeIntent(q){
   for (var i=0;i<OFFICE_WORDS.length;i++){ if (q.indexOf(chatNorm(OFFICE_WORDS[i])) !== -1) return true; }
   return false;
 }
 function chatAnswer(text){
   var qn = chatNorm(text);
-  if (chatOfficeIntent(qn)){
+  var syn = chatSynTerms(qn);
+  if (!syn.length && chatOfficeIntent(qn)){
     var office = null;
     for (var oi=0; oi<items.length; oi++){ if (items[oi].id === 0) { office = items[oi]; break; } }
     var wa = 'https://wa.me/'+OFFICE_WA+'?text='+encodeURIComponent('سؤال من دليل تشتاوي: '+text);
@@ -760,10 +821,10 @@ function chatAnswer(text){
     chatLogEntry(text, true, office ? [office.id] : []);
     return;
   }
-  var r = chatSearch(text);
+  var r = chatSearch(text, syn);
   var ids = r.items.map(function(x){ return x.id; });
   if (r.items.length){
-    var html = '<div>لقيت '+r.items.length+' نتيجة في الدليل:</div><div class="tw-chat-cards">'+r.items.map(chatCard).join('')+'</div>';
+    var html = '<div>لقيت '+r.items.length+' نتيجة في الدليل:</div><div class="tw-chat-cards">'+r.items.map(function(x){ return chatCard(x, r.wantHours); }).join('')+'</div>';
     var node = chatBubble(html, false);
     var cards = node.querySelectorAll('.tw-chat-card');
     for (var i=0;i<cards.length;i++){
